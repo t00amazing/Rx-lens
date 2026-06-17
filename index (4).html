@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>보이지 않던 위험을 읽다</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/htm@3/dist/htm.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;font-family:'Noto Sans KR',sans-serif;background:#F7F7F5}
+    #app{height:100%}
+    textarea,input,button{font-family:'Noto Sans KR',sans-serif}
+    mark{border-radius:3px;padding:0 2px}
+    ::-webkit-scrollbar{width:6px;height:6px}
+    ::-webkit-scrollbar-thumb{background:#D1D5DB;border-radius:3px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;gap:12px;color:#9CA3AF;font-size:14px">
+    <div style="width:28px;height:28px;border:3px solid #E5E7EB;border-top-color:#4F46E5;border-radius:50%;animation:spin .8s linear infinite"></div>
+    불러오는 중...
+  </div>
+</div>
+<script>
+const { createElement: h, Fragment, useState, useEffect, useRef, useCallback } = React;
+const html = htm.bind(h);
+
+const FONT = "'Noto Sans KR',sans-serif";
+const PV = [
+  {label:'주인공',    color:'#7C3AED',bg:'#F5F3FF',bd:'#DDD6FE'},
+  {label:'가족·주변인',color:'#1D4ED8',bg:'#EFF6FF',bd:'#BFDBFE'},
+  {label:'환경·문화', color:'#065F46',bg:'#ECFDF5',bd:'#A7F3D0'},
+  {label:'의사·약사', color:'#92400E',bg:'#FFFBEB',bd:'#FDE68A'},
+  {label:'제도·규정', color:'#991B1B',bg:'#FEF2F2',bd:'#FECACA'},
+];
+const SG = [
+  {key:'diagnosis',   label:'진단',q:'이 관점에서 장면을 읽으면 무엇이 보이나요?',   sub:'장면에서 직접 보이는 것을 중심으로 써보세요.'},
+  {key:'prognosis',   label:'예후',q:'이 상황이 계속된다면 어떤 위험·피해가 생길까요?',sub:'개인과 사회 모두 생각해보세요.'},
+  {key:'prescription',label:'처방',q:'위험을 줄이기 위해 이 관점에서 무엇을 할 수 있나요?',sub:'구체적인 행동을 적어보세요.'},
+];
+const HL = [
+  {color:'#FEF3C7',label:'노랑'},{color:'#D1FAE5',label:'초록'},
+  {color:'#FCE7F3',label:'분홍'},{color:'#DBEAFE',label:'파랑'},
+];
+
+const CARDS = [
+  {num:'01',color:'#7C3AED',title:'"이제 3캔은 마셔야 버텨"',sub:'카페인 의존',hero:'코코',
+   scene:'고3 수험생 코코(17세)는 수능 100일 전부터 야간 자율학습 중 각성을 유지하려고 편의점 고카페인 에너지 음료를 마시기 시작했다. 첫 주에는 하루 한 캔을 마시면 새벽 1시까지 눈이 번쩍 뜨였다. 캔 측면에는 "카페인 62.5 mg (1일 섭취 참고량의 약 50%)", "어린이·임산부는 섭취 주의"라는 작은 글씨가 있었지만, 코코는 "그냥 진한 커피랑 비슷하겠지"라고 생각하고 넘겼다.\n\n두 달이 지난 지금, 코코는 하루 세 캔을 마셔도 예전만큼 각성이 되지 않는다. 오전 1교시가 시작되기 전에 첫 캔을 열지 않으면 머리가 지끈거리고 온종일 멍한 느낌이 든다. 오늘 4교시 수업 중 두통이 특히 심해져서, 쉬는 시간에 혼자 편의점에 다녀왔다.\n\n편의점에서 코코는 두통약 한 상자를 집어 들었다. 계산대 줄을 서다가 뒷면 성분표를 훑어보니 "아세트아미노펜 325 mg, 카페인 50 mg, 이소프로필안티피린 150 mg"이라고 적혀 있었다. \'두통약에도 카페인이 있네?\' 하는 생각이 스쳤지만, 오전에 이미 에너지 음료 두 캔을 마셨다는 것까지는 연결하지 못했다. "한 알 더 먹으면 더 빨리 나을 것 같아서" 권장량인 2정 대신 3정을 물 없이 삼키고 교실로 돌아갔다.\n\n저녁 자율학습 시간, 코코는 세 번째 에너지 음료 캔을 열며 혼자 중얼거렸다. "이거 없이는 이제 진짜 공부가 안 되는데…." 옆 친구가 "너 그거 매일 마시냐?"고 물어보자 코코는 "응, 안 마시면 머리가 아파"라고 무심코 대답하고 캔을 비웠다.',
+   hints:['주인공 행동의 문제점은 무엇인가요?','장면에 가족이나 어른이 등장하나? 친구는 이 상황을 알고 어떻게 반응했나?','수능 100일이라는 시험 압박, 야간 자율학습 문화, 편의점의 24시간 접근성 — 이 중 어떤 환경·문화적 요인이 코코의 선택에 영향을 미쳤나?','에너지 음료 3캔 + 카페인 두통약 3정 = 하루 총 카페인은? 아세트아미노펜 권장량 초과의 의미는?','편의점에서 두 제품 구입 시 어떤 경고나 안내가 있었나?']},
+  {num:'02',color:'#1D4ED8',title:'"얘가 먹으면 집중 된대"',sub:'타인의 처방약',hero:'마루',
+   scene:'고2 마루(17세)는 기말고사 이틀 전 야자 시간, 옆에 앉은 친구 두두가 가방에서 약을 꺼내 삼키는 것을 봤다. "야, 그거 뭐야?" 두두는 작은 목소리로 대답했다. "나 병원에서 주의력결핍으로 처방받은 건데, 먹으면 진짜 집중 잘 돼. 도핑 같은 거야. 먹어볼래?" 하면서 흰색 알약 한 알을 내밀었다.\n\n마루는 잠시 손을 내려다봤다. \'의사가 처방해 준 약이니까 안전하겠지\', \'시험이 이틀밖에 안 남았는데\', \'두두도 잘 먹고 있잖아\'라는 생각이 스쳤다. 마루는 약 이름이나 성분을 확인하지 않은 채 알약을 받아 물 없이 삼켰다.\n\n복용하고 한 시간쯤 지나자 심장이 평소보다 빠르게 뛰기 시작했다. 손도 약간 떨렸다. 저녁 급식 시간, 밥이 별로 먹히지 않아서 반쯤 남겼다. 자율학습이 끝나고 귀가 후 침대에 누웠지만 새벽 3시가 넘도록 잠이 오지 않았다.\n\n다음 날 아침, 마루는 두두에게 카카오톡을 보냈다. "야 그 약 한 알 더 있어? 오늘이 시험 전날인데."',
+   hints:['주인공 행동의 문제점은 무엇인가요?','두두가 처방약을 건넨 행동은 어떤 결과를 낳았나? 두 학생의 가족은 이 상황을 알고 있나?','기말고사 이틀 전이라는 시험 압박, 야자 시간 분위기, "도핑"이라는 표현이 유행하는 또래 문화 — 이런 환경이 마루의 선택에 어떻게 작용했나?','처방받지 않은 사람이 주의력결핍 처방약을 복용하면 어떤 의학적 위험이 생기나?','처방약을 타인에게 건네는 것을 막는 제도적 장치가 있었나?']},
+  {num:'03',color:'#065F46',title:'"남은 약 먹어봐"',sub:'항생제 임의 복용·중단',hero:'포롱',
+   scene:'고1 포롱(16세)은 3일째 목이 아프고 미열(37.5°C)이 났다. 엄마에게 말하자 엄마는 "병원 가려면 조퇴해야 하는데 오늘 수행평가 있다며? 저번 달에 남동생이 편도염으로 처방받은 항생제 남은 게 있어, 증상이 비슷하니까 그거 먹어봐"라고 했다. 약 봉투에는 동생 이름, "아목시실린 500 mg, 1일 3회, 5일 복용, 식후 30분"이라고 인쇄돼 있었다.\n\n포롱은 약을 꺼내 두 알을 손에 올려놓고 나서야 봉투 뒷면을 읽었다. \'하루 3회, 식후 30분\'. 지금은 등교 전이라 밥을 먹지 않은 상태였지만 \'그냥 먹어도 되겠지\'라고 생각하고 물과 함께 삼켰다.\n\n이틀 후 목 통증이 줄었다. 포롱은 \'이제 나은 것 같으니까 약 안 먹어도 되겠지\'라고 생각해 복용을 멈췄다. 나흘 뒤 목 통증이 이전보다 더 심하게 돌아왔다. 포롱은 봉투에 유통기한이 적혀 있지 않아서 \'조제된 지 2주 됐는데 괜찮을까?\' 하는 생각이 잠깐 들었지만, 병원에 가기 귀찮고 비용도 부담돼서 남은 약을 다시 복용하기 시작했다.',
+   hints:['주인공 행동의 문제점은 무엇인가요?','엄마가 한 말이 이 오남용에서 어떤 역할을 했나?','수행평가 일정, 병원 방문의 시간·비용 부담 — 이런 환경·문화적 요인이 포롱의 선택에 어떻게 작용했나?','항생제를 5일 처방에서 2일 만에 중단하면 어떤 일이 일어나나?','조제 약봉투에 유통기한이 없는 것은 제도적으로 어떤 문제인가?']},
+  {num:'04',color:'#9F1239',title:'"인스타에서 봤는데 효과 있대"',sub:'미인증 온라인 제품',hero:'하니',
+   scene:'고2 하니(17세)는 6개월째 체중 감량을 시도하고 있다. 어느 날 인스타그램 피드에 해외 브랜드 다이어트 보조제 광고가 떴다. 게시물에는 "천연 성분 100%, FDA 승인, 한 달 만에 7 kg 감량"이라는 문구와 함께 또래처럼 보이는 인물의 전후 사진이 있었다. 댓글 117개 중 상단에는 "저도 효과 봤어요", "재구매 4번째예요"라는 내용이 줄지어 있었다.\n\n하니는 국내 식약처 허가 여부나 성분의 안전성을 확인하지 않고 해외 직구 사이트에서 1병(60캡슐, 53,000원)을 주문했다. 일주일 뒤 도착한 제품은 라벨이 영어로만 적혀 있었고, 한글 설명서나 한국어 수입업체 표시는 없었다. 하니는 영어 성분 목록을 구글 번역으로 읽어봤지만 "Bitter Orange Extract", "Synephrine" 같은 단어가 무엇인지 알 수 없었다.\n\n2주를 복용하자 가슴이 두근거리고 잠이 잘 안 왔다. 하니는 인터넷에 "다이어트 약 심장 두근거림"을 검색했고, 비슷한 증상을 호소하는 글을 여럿 발견했다. \'나만 그런 게 아니니까 괜찮겠지\'라고 생각하며 복용을 이어갔다. 하니는 복용 사실을 부모님이나 의사에게 알리지 않았다.',
+   hints:['주인공 행동의 문제점은 무엇인가요?','가족이 이 상황을 알고 있나? 알았다면 어떻게 달랐을까?','SNS 광고 문화, 6개월간의 외모 압박, FDA 승인 및 댓글 후기를 그대로 믿은 이유 — 이런 환경·문화적 요인이 하니의 선택에 어떻게 작용했나?','미인증 제품의 성분을 확인할 수 없을 때 어떤 의학적 위험이 생기나?','한글 표시 없는 해외 직구 제품이 배송될 수 있었던 제도적 이유는?']},
+  {num:'05',color:'#92400E',title:'"약 없이 하루를 못 버텨"',sub:'두통약 상시 복용',hero:'도토',
+   scene:'고3 도토(18세)는 재수를 결심하고 자습 생활을 시작한 이후 두통이 부쩍 잦아졌다. 처음에는 한 달에 두세 번 시중 두통약(아세트아미노펜 500 mg)을 먹었는데, 반년이 지난 지금은 거의 매일 한 알씩 먹는다. 두통이 시작되기도 전에 \'오늘 모의고사니까 미리 먹자\'며 예방 목적으로 복용하는 날도 생겼다. 약을 먹지 않은 날이면 오후 2~3시쯤 어김없이 머리가 아팠다.\n\n오늘 도토는 약국에서 두통약 30정짜리 대용량을 구입하면서 "자주 사러 오기 귀찮아서요"라고 말했다. 약사는 물었다. "혹시 얼마나 자주 드세요?" "거의 매일이요." 약사는 조심스럽게 말했다. "매일 드시면 오히려 두통이 더 잦아질 수 있어요. \'약물 과용 두통(MOH)\'이라고, 진통제를 자주 먹을수록 뇌가 통증에 더 예민해져서 약 없이는 더 빨리, 더 강하게 두통이 오게 되거든요. 한 달에 10일 이상 드시면 이 위험이 높아집니다. 신경과 진료를 받아보시는 게 좋을 것 같아요."\n\n도토는 \'약사가 과장하는 건지도 몰라\'라고 생각했다. \'지금 병원 갈 시간이 어딨어, 모의고사 두 달 남았는데\'라고 중얼거리며 30정짜리 두통약을 가방에 넣고 약국을 나왔다.',
+   hints:['주인공 행동의 문제점은 무엇인가요?','도토의 매일 복용을 아는 가족이나 주변인이 있나?','재수라는 학업 압박, "지금은 공부가 먼저"라는 인식 — 이런 환경·문화적 요인이 도토의 선택에 어떻게 작용했나?','약물 과용 두통(MOH)이란 무엇인가? 도토의 패턴이 MOH와 어떻게 연결되나?','30정 대용량 두통약을 아무 제한 없이 구입할 수 있었던 것은?']},
+  {num:'06',color:'#065F46',title:'"졸면 공부 못 하니까"',sub:'수면유도제 장기 복용',hero:'루루',
+   scene:'고3 루루(17세)는 수능 두 달 전부터 밤에 잠이 잘 오지 않기 시작했다. \'이러다 수능 날 한숨도 못 자면 어쩌지\'라는 걱정이 심해지면서 학교 근처 약국에서 수면유도제(주성분 독실아민 25 mg)를 샀다. 포장 뒤편에는 "성인에 한해 사용, 취침 30분 전 1정, 2주 이상 연속 사용하지 마시오, 전문가 상담 권장"이라고 적혀 있었다. 루루는 처음에는 읽었지만 \'2주면 충분하겠지\'라고 생각했다.\n\n2주가 지나도 수능 스트레스가 사라지지 않아서 계속 샀다. 지금은 복용을 시작한 지 6주째다. 수면유도제를 먹지 않는 날엔 새벽 2시가 넘어도 잠이 오지 않고, 낮에도 머릿속이 멍하다.\n\n오늘 학교 보건 시간에 선생님이 말했다. "수면유도제를 장기 복용하면 의존성이 생길 수 있어요. 처방 수면제(벤조디아제핀)보다 신체 의존 위험은 낮지만, 내성은 연속 복용 3~4일 만에도 빠르게 형성돼요." 루루는 순간 가슴이 덜컥했다. 하지만 바로 옆 친구에게 속삭였다. "설마 약국에서 파는 일반 약이 그 정도겠어?" 하교 후 루루는 약국에 들러 같은 수면유도제를 한 상자 더 샀다.',
+   hints:['주인공 행동의 문제점은 무엇인가요?','6주 동안 가족이 이 상황을 알았나? 약국 직원은 어떻게 행동했나?','수능 스트레스, "잠보다 공부"라는 입시 문화, "약국 일반약은 안전하다"는 사회적 인식 — 이런 환경·문화적 요인이 루루의 선택에 어떻게 작용했나?','독실아민은 처방 수면제와 비교해 의존·내성 위험이 어떻게 다른가?','포장 경고 표시가 있었지만 6주 반복 구매를 막는 장치는 없었다. 현행 규정의 역할은 충분했나?']},
+];
+
+// ── 스타일 헬퍼 ──────────────────────────────────────────────────────────────
+const btn = (bg='#4F46E5',c='#fff',extra={}) => ({
+  background:bg,color:c,border:'none',borderRadius:10,padding:'10px 18px',
+  fontFamily:FONT,fontWeight:500,fontSize:14,cursor:'pointer',
+  display:'inline-flex',alignItems:'center',gap:6,...extra
+});
+const ghost = {
+  background:'transparent',color:'#6B7280',border:'1px solid #E5E7EB',
+  borderRadius:10,padding:'10px 18px',fontFamily:FONT,fontWeight:500,fontSize:14,cursor:'pointer'
+};
+const tag = (color,bg,bd) => ({background:bg,color,border:`1px solid ${bd}`,borderRadius:6,padding:'3px 10px',fontSize:12,fontWeight:500});
+const inp = {fontFamily:FONT,border:'1px solid #E5E7EB',borderRadius:10,padding:'13px 16px',fontSize:16,width:'100%',outline:'none',boxSizing:'border-box'};
+const card_s = {background:'#fff',borderRadius:14,border:'1px solid #E5E7EB',padding:24};
+
+// ── 하이라이트 렌더 ───────────────────────────────────────────────────────────
+function getOffset(container, node, off) {
+  const w = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let c = 0, n;
+  while ((n = w.nextNode())) { if (n === node) return c + off; c += n.textContent.length; }
+  return c + off;
+}
+function renderHL(text, hls, onRemove) {
+  if (!hls || !hls.length) return text;
+  const sorted = hls.map((item, i) => ({...item, idx: i})).sort((a, b) => a.start - b.start);
+  const parts = [];
+  let pos = 0;
+  sorted.forEach(item => {
+    if (item.start > pos) parts.push(h('span', {key:'t'+item.idx}, text.slice(pos, item.start)));
+    const s = Math.max(item.start, pos);
+    if (item.end > s) {
+      parts.push(h('mark', {
+        key: 'h'+item.idx,
+        onClick: onRemove ? e => { e.stopPropagation(); onRemove(item.idx); } : null,
+        title: onRemove ? '탭/클릭하면 삭제' : null,
+        style: {background: item.color, cursor: onRemove ? 'pointer' : 'inherit'}
+      }, text.slice(s, item.end)));
+      pos = item.end;
+    }
+  });
+  if (pos < text.length) parts.push(h('span', {key:'end'}, text.slice(pos)));
+  return parts;
+}
+
+// ── 모바일 감지 ──────────────────────────────────────────────────────────────
+function useIsMobile() {
+  const [m, setM] = useState(window.innerWidth < 680);
+  useEffect(() => {
+    const fn = () => setM(window.innerWidth < 680);
+    window.addEventListener('resize', fn);
+    return () => window.removeEventListener('resize', fn);
+  }, []);
+  return m;
+}
+
+// ── 미리보기 모달 ─────────────────────────────────────────────────────────────
+function PreviewModal({ card, user, forms, cardIdx, onClose, onDownload, exporting, mob }) {
+  const form = forms[cardIdx] || {};
+  return html`
+    <div style=${{position:'fixed',inset:0,background:'rgba(0,0,0,0.65)',zIndex:1000,overflowY:'auto',display:'flex',alignItems:'flex-start',justifyContent:'center',padding:mob?10:20}}>
+      <div style=${{background:'#fff',borderRadius:16,width:'100%',maxWidth:920,padding:mob?16:28,fontFamily:FONT,margin:mob?4:10}}>
+        <div style=${{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16,flexWrap:'wrap',gap:10}}>
+          <div>
+            <div style=${{fontSize:10,fontWeight:700,color:'#9CA3AF',letterSpacing:'0.12em',marginBottom:3}}>이미지 미리보기</div>
+            <h3 style=${{fontSize:mob?16:18,fontWeight:700,margin:0}}>다관점 처방전 · 카드 ${card.num}</h3>
+          </div>
+          <div style=${{display:'flex',gap:8}}>
+            <button style=${ghost} onClick=${onClose}>닫기</button>
+            <button style=${btn('#059669')} onClick=${onDownload} disabled=${exporting}>${exporting?'생성 중…':'⬇ PNG 저장'}</button>
+          </div>
+        </div>
+        <div style=${{overflowX:'auto'}}>
+          <div id="export-target" style=${{background:'#fff',padding:mob?20:36,border:'1px solid #E5E7EB',borderRadius:8,fontFamily:FONT,minWidth:mob?600:700}}>
+            <div style=${{borderBottom:`3px solid ${card.color}`,paddingBottom:14,marginBottom:20}}>
+              <div style=${{fontSize:9,fontWeight:700,color:card.color,letterSpacing:'0.12em',marginBottom:4}}>의약품 오남용 예방 교육 · 다관점 처방전</div>
+              <div style=${{fontSize:17,fontWeight:700,color:'#1C1C1E',marginBottom:4}}>${card.title} — ${card.sub}</div>
+              <div style=${{fontSize:12,color:'#6B7280'}}>학번: ${user.hakbun} · 이름: ${user.name} · ${new Date().toLocaleDateString('ko-KR')}</div>
+            </div>
+            <table style=${{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+              <thead><tr>
+                ${['관점','진단 — 무엇이 보이나?','예후 — 어떤 위험이 올까?','처방 — 무엇을 할 수 있나?'].map((hd, i) => html`
+                  <th key=${i} style=${{padding:'8px 12px',background:'#F9FAFB',color:'#374151',fontWeight:600,textAlign:'left',border:'1px solid #E5E7EB',width:i===0?'11%':'29.67%',fontFamily:FONT}}>${hd}</th>`)}
+              </tr></thead>
+              <tbody>
+                ${PV.map((p, pi) => {
+                  const pf = form[pi] || {};
+                  return html`<tr key=${pi}>
+                    <td style=${{padding:'11px 12px',background:p.bg,border:`1px solid ${p.bd}`,fontWeight:700,color:p.color,verticalAlign:'middle',fontSize:11.5,textAlign:'center'}}>${p.label}</td>
+                    ${['diagnosis','prognosis','prescription'].map((k, ki) => html`
+                      <td key=${k} style=${{padding:'11px 12px',border:'1px solid #E5E7EB',verticalAlign:'top',lineHeight:1.75,fontSize:12,background:ki===2?'#F0FDF4':'#fff',color:pf[k]?(ki===2?'#065F46':'#1C1C1E'):'#D1D5DB',fontWeight:ki===2&&pf[k]?500:400,minHeight:48}}>
+                        ${pf[k]||'—'}
+                      </td>`)}
+                  </tr>`;
+                })}
+              </tbody>
+            </table>
+            <div style=${{marginTop:14,padding:'9px 13px',background:'#F9FAFB',borderRadius:8,display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:6}}>
+              <span style=${{fontSize:11,color:'#9CA3AF'}}>장면에서 직접 찾은 근거를 바탕으로 작성한 다관점 처방전입니다.</span>
+              <span style=${{fontSize:11,color:card.color,fontWeight:600}}>카드 ${card.num} · ${card.sub}</span>
+            </div>
+          </div>
+        </div>
+        <p style=${{textAlign:'center',fontSize:11.5,color:'#9CA3AF',marginTop:10}}>위 내용이 그대로 PNG로 저장됩니다. 빈 칸은 "—"으로 표시됩니다.</p>
+      </div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+function App() {
+  const mob = useIsMobile();
+  const [page, setPage] = useState('login');
+  const [user, setUser] = useState({hakbun:'',name:''});
+  const [cIdx, setCIdx] = useState(0);
+  const [pIdx, setPIdx] = useState(0);
+  const [sIdx, setSIdx] = useState(0);
+  const [hlColor, setHlColor] = useState(HL[0].color);
+  const [hlOn, setHlOn] = useState(false);
+  const [hls, setHls] = useState({});
+  const [forms, setForms] = useState({});
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const [mTab, setMTab] = useState('scene');
+  const [preview, setPreview] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [sceneExp, setSceneExp] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const sceneRef = useRef(null);
+
+  useEffect(() => { setHintsOpen(false); setMTab('scene'); }, [cIdx]);
+
+  const card = CARDS[cIdx];
+  const cForm = forms[cIdx] || {};
+  const cHL = hls[cIdx] || [];
+  const pForm = cForm[pIdx] || {diagnosis:'',prognosis:'',prescription:''};
+  const setField = (k, v) => setForms(f => ({...f, [cIdx]: {...cForm, [pIdx]: {...pForm, [k]: v}}}));
+
+  const capture = useCallback(() => {
+    if (!hlOn || !sceneRef.current) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    if (!sceneRef.current.contains(r.commonAncestorContainer)) return;
+    const start = getOffset(sceneRef.current, r.startContainer, r.startOffset);
+    const end = getOffset(sceneRef.current, r.endContainer, r.endOffset);
+    if (end > start) {
+      setHls(prev => ({...prev, [cIdx]: [...(prev[cIdx]||[]), {start, end, color: hlColor}]}));
+      sel.removeAllRanges();
+    }
+  }, [hlOn, hlColor, cIdx]);
+
+  const removeHL = useCallback(idx => {
+    setHls(prev => ({...prev, [cIdx]: (prev[cIdx]||[]).filter((_,i) => i !== idx)}));
+  }, [cIdx]);
+
+  const doExport = async () => {
+    setExporting(true);
+    setTimeout(async () => {
+      try {
+        const el = document.getElementById('export-target');
+        if (!el || !window.html2canvas) return;
+        const canvas = await window.html2canvas(el, {scale:2,backgroundColor:'#fff',useCORS:true,logging:false});
+        const a = document.createElement('a');
+        a.download = `다관점처방전_${user.hakbun}_${user.name}_카드${card.num}.png`;
+        a.href = canvas.toDataURL('image/png'); a.click();
+      } finally { setExporting(false); }
+    }, 200);
+  };
+
+  const doSceneExport = async () => {
+    setSceneExp(true);
+    setTimeout(async () => {
+      try {
+        const el = document.getElementById('scene-card-export');
+        if (!el || !window.html2canvas) return;
+        const canvas = await window.html2canvas(el, {scale:2,backgroundColor:'#fff',useCORS:true,logging:false});
+        const a = document.createElement('a');
+        a.download = `장면카드${card.num}_${card.sub}.png`;
+        a.href = canvas.toDataURL('image/png'); a.click();
+      } finally { setSceneExp(false); }
+    }, 200);
+  };
+
+  // ── 로그인 ─────────────────────────────────────────────────────────────────
+  if (page === 'login') return html`
+    <div style=${{fontFamily:FONT,background:'#F7F7F5',minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:mob?16:24}}>
+      <div style=${{width:'100%',maxWidth:420}}>
+        <div style=${{marginBottom:36,textAlign:mob?'center':'left'}}>
+          <div style=${{fontSize:10,fontWeight:700,letterSpacing:'0.16em',color:'#9CA3AF',marginBottom:12}}>HEALTH EDUCATION</div>
+          <h1 style=${{fontSize:mob?24:28,fontWeight:700,margin:'0 0 6px',color:'#1C1C1E',lineHeight:1.3}}>보이지 않던 위험을 읽다</h1>
+          <p style=${{fontSize:14,color:'#4F46E5',margin:'0 0 10px',fontWeight:500}}>의약품 오남용 예방 다관점 수업</p>
+          <p style=${{fontSize:13,color:'#6B7280'}}>학번과 이름을 입력하고 활동을 시작하세요.</p>
+        </div>
+        <div style=${card_s}>
+          <div style=${{marginBottom:16}}>
+            <label style=${{fontSize:11,fontWeight:600,color:'#6B7280',display:'block',marginBottom:7}}>학번</label>
+            <input style=${inp} placeholder="예: 10101" value=${user.hakbun} onInput=${e => setUser(u => ({...u, hakbun: e.target.value}))} />
+          </div>
+          <div style=${{marginBottom:24}}>
+            <label style=${{fontSize:11,fontWeight:600,color:'#6B7280',display:'block',marginBottom:7}}>이름</label>
+            <input style=${inp} placeholder="이름을 입력하세요" value=${user.name}
+              onInput=${e => setUser(u => ({...u, name: e.target.value}))}
+              onKeyDown=${e => e.key==='Enter' && user.hakbun && user.name && setPage('cards')} />
+          </div>
+          <button style=${{...btn(),width:'100%',justifyContent:'center',padding:14,fontSize:16}}
+            disabled=${!user.hakbun||!user.name} onClick=${() => setPage('cards')}>
+            시작하기 →
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  // ── 카드 선택 ──────────────────────────────────────────────────────────────
+  if (page === 'cards') return html`
+    <div style=${{fontFamily:FONT,background:'#F7F7F5',minHeight:'100vh',padding:mob?14:24,maxWidth:760,margin:'0 auto'}}>
+      <div style=${{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:18,gap:10}}>
+        <div>
+          <div style=${{fontSize:10,fontWeight:700,letterSpacing:'0.14em',color:'#9CA3AF',marginBottom:6}}>보이지 않던 위험을 읽다</div>
+          <h1 style=${{fontSize:mob?18:22,fontWeight:700,margin:'0 0 3px',color:'#1C1C1E'}}>장면 카드 선택</h1>
+          <p style=${{fontSize:12,color:'#6B7280'}}>${user.hakbun} · ${user.name}</p>
+        </div>
+        <button style=${{...ghost,fontSize:13,padding:'8px 14px'}} onClick=${() => setPage('login')}>← 로그아웃</button>
+      </div>
+      <div style=${{background:'#F0FDF4',borderRadius:14,border:'1.5px solid #A7F3D0',padding:mob?16:20,marginBottom:14}}>
+        <div style=${{fontSize:10,fontWeight:700,color:'#065F46',letterSpacing:'0.12em',marginBottom:5}}>성취기준</div>
+        <p style=${{fontSize:mob?12.5:13.5,color:'#1C4532',lineHeight:1.75,margin:'0 0 12px',fontWeight:500}}>
+          의약품 오남용의 개인적, 사회적 위험과 영향요인을 분석하고 문화적, 제도적 변화를 고려하여 의약품을 안전하게 선택할 수 있다.
+        </p>
+        <div style=${{height:1,background:'#A7F3D0',margin:'0 0 12px'}}/>
+        <div style=${{fontSize:10,fontWeight:700,color:'#065F46',letterSpacing:'0.12em',marginBottom:7}}>다관점 처방전이란?</div>
+        <p style=${{fontSize:mob?12:13,color:'#374151',lineHeight:1.75,margin:'0 0 10px'}}>
+          하나의 장면 카드를 <strong>5개 관점</strong>으로 읽고, 각 관점에서 <strong>진단 → 예후 → 처방</strong>의 3단계로 분석하는 도구입니다.
+        </p>
+        <div style=${{display:'flex',gap:7,flexWrap:'wrap'}}>
+          ${[['진단','장면에서 무엇이 보이나요?','#DBEAFE','#1D4ED8'],['예후','어떤 위험이 올까요?','#FDE68A','#92400E'],['처방','무엇을 할 수 있나요?','#A7F3D0','#065F46']].map(([l,d,bg,tc]) => html`
+            <div key=${l} style=${{background:bg,borderRadius:8,padding:'8px 12px',flex:'1 1 130px'}}>
+              <div style=${{fontSize:11,fontWeight:700,color:tc,marginBottom:2}}>${l}</div>
+              <div style=${{fontSize:11.5,color:'#374151',lineHeight:1.5}}>${d}</div>
+            </div>`)}
+        </div>
+      </div>
+      <div style=${{display:'grid',gridTemplateColumns:mob?'1fr':'repeat(2,1fr)',gap:10}}>
+        ${CARDS.map((c, i) => {
+          const filled = Object.values(forms[i]||{}).some(p => Object.values(p).some(v => v));
+          return html`
+            <button key=${i} onClick=${() => { setCIdx(i); setPIdx(0); setSIdx(0); setPage('card'); }}
+              style=${{background:'#fff',border:`1.5px solid ${filled?c.color:'#E5E7EB'}`,borderRadius:14,padding:mob?'14px 16px':'18px 20px',textAlign:'left',cursor:'pointer',fontFamily:FONT}}>
+              <div style=${{display:'flex',justifyContent:'space-between',marginBottom:8}}>
+                <span style=${{fontSize:10,fontWeight:700,color:c.color,letterSpacing:'0.08em'}}>카드 ${c.num} · ${c.hero}</span>
+                ${filled && html`<span style=${{...tag(c.color,c.color+'18',c.color+'50'),fontSize:10}}>작성중</span>`}
+              </div>
+              <div style=${{fontSize:mob?13.5:14,fontWeight:600,color:'#1C1C1E',marginBottom:3,lineHeight:1.4}}>${c.title}</div>
+              <div style=${{fontSize:12,color:'#6B7280'}}>${c.sub}</div>
+            </button>`;
+        })}
+      </div>
+    </div>`;
+
+  // ── 카드 뷰 ────────────────────────────────────────────────────────────────
+  if (page === 'card') {
+    const p = PV[pIdx], s = SG[sIdx], needSearch = pIdx >= 3;
+
+    const HLBar = html`
+      <div style=${{display:'flex',alignItems:'center',gap:6,padding:'9px 12px',background:'#F9FAFB',borderRadius:10,border:'1px solid #E5E7EB',flexWrap:'wrap'}}>
+        <span style=${{fontSize:11,fontWeight:600,color:'#6B7280'}}>형광펜</span>
+        <button onClick=${() => setHlOn(v => !v)} style=${{...btn(hlOn?'#4F46E5':'#9CA3AF'),padding:'5px 11px',fontSize:12}}>
+          ${hlOn ? '✓ 켜짐' : '꺼짐'}
+        </button>
+        ${HL.map(item => html`
+          <button key=${item.color} onClick=${() => { setHlColor(item.color); setHlOn(true); }} title=${item.label}
+            style=${{width:22,height:22,borderRadius:'50%',background:item.color,border:hlColor===item.color&&hlOn?'2.5px solid #1C1C1E':'1.5px solid #D1D5DB',cursor:'pointer',flexShrink:0}} />`)}
+        <div style=${{flex:1}} />
+        ${cHL.length > 0 && html`<span style=${{fontSize:10,color:'#9CA3AF'}}>탭하면 삭제</span>`}
+        <button onClick=${() => setHls(prev => ({...prev, [cIdx]: []}))} style=${{...ghost,padding:'5px 11px',fontSize:12}}>지우기</button>
+      </div>`;
+
+    const ScenePanel = html`
+      <div style=${{display:'flex',flexDirection:'column',gap:12,height:'100%'}}>
+        ${HLBar}
+        <div ref=${sceneRef} onMouseUp=${capture} onTouchEnd=${() => { if(hlOn) setTimeout(capture,50); }}
+          style=${{fontSize:mob?14:13.5,lineHeight:1.9,color:'#1C1C1E',flex:1,userSelect:hlOn?'text':'auto',overflow:'auto'}}>
+          ${renderHL(card.scene, cHL, removeHL)}
+        </div>
+        <div style=${{borderRadius:10,border:'1px solid #E5E7EB',overflow:'hidden',flexShrink:0}}>
+          <button onClick=${() => setHintsOpen(v => !v)}
+            style=${{width:'100%',padding:'11px 14px',background:'#F9FAFB',border:'none',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'center',fontFamily:FONT}}>
+            <span style=${{fontSize:11.5,fontWeight:700,color:'#6B7280',letterSpacing:'0.05em'}}>관점별 분석 단서</span>
+            <span style=${{fontSize:13,color:'#9CA3AF'}}>${hintsOpen ? '▲' : '▼'}</span>
+          </button>
+          ${hintsOpen && html`
+            <div style=${{padding:'10px 14px',display:'flex',flexDirection:'column',gap:9}}>
+              ${PV.map((pp, i) => html`
+                <div key=${i} style=${{display:'flex',gap:9,alignItems:'flex-start'}}>
+                  <span style=${{...tag(pp.color,pp.bg,pp.bd),fontSize:10.5,flexShrink:0,lineHeight:1.6,whiteSpace:'nowrap'}}>${pp.label}</span>
+                  <span style=${{fontSize:12,color:i===pIdx?'#1C1C1E':'#6B7280',lineHeight:1.65}}>${card.hints[i]}</span>
+                </div>`)}
+            </div>`}
+        </div>
+      </div>`;
+
+    const FormPanel = html`
+      <div style=${{display:'flex',flexDirection:'column',gap:12,height:'100%'}}>
+        <div style=${{display:'flex',gap:6,flexWrap:'wrap'}}>
+          ${PV.map((pp, i) => {
+            const filled = Object.values(cForm[i]||{}).some(v => v);
+            return html`
+              <button key=${i} onClick=${() => { setPIdx(i); setSIdx(0); }}
+                style=${{fontFamily:FONT,fontSize:mob?12.5:12,fontWeight:500,padding:'7px 11px',borderRadius:8,cursor:'pointer',
+                  border:`1.5px solid ${pIdx===i?pp.color:'#E5E7EB'}`,background:pIdx===i?pp.bg:'#fff',color:pIdx===i?pp.color:'#6B7280'}}>
+                ${pp.label}${filled?' ✓':''}
+              </button>`;
+          })}
+        </div>
+        <div style=${{display:'flex',background:'#F3F4F6',borderRadius:10,padding:4}}>
+          ${SG.map((ss, i) => html`
+            <button key=${i} onClick=${() => setSIdx(i)}
+              style=${{flex:1,fontFamily:FONT,fontSize:mob?13.5:13,fontWeight:sIdx===i?600:400,padding:'9px',borderRadius:7,
+                border:'none',background:sIdx===i?'#fff':'transparent',color:sIdx===i?'#1C1C1E':'#6B7280',cursor:'pointer',
+                boxShadow:sIdx===i?'0 1px 4px rgba(0,0,0,0.08)':'none'}}>
+              ${ss.label}
+            </button>`)}
+        </div>
+        <div style=${{background:'#fff',borderRadius:14,border:`1.5px solid ${p.bd}`,padding:18,flex:1,display:'flex',flexDirection:'column'}}>
+          <div style=${{marginBottom:12}}>
+            <span style=${{...tag(p.color,p.bg,p.bd),display:'inline-block',marginBottom:10}}>${p.label} · ${s.label}</span>
+            <p style=${{fontSize:mob?14:13.5,color:'#1C1C1E',lineHeight:1.7,margin:'10px 0 3px',fontWeight:600}}>${s.q}</p>
+            <p style=${{fontSize:12,color:'#6B7280',margin:'0 0 6px',lineHeight:1.6}}>${s.sub}</p>
+            ${needSearch && html`
+              <div style=${{background:'#FEF2F2',border:'1px solid #FECACA',borderRadius:8,padding:'7px 12px',fontSize:12,color:'#991B1B',lineHeight:1.6}}>
+                ⚠ 객관적인 정보를 직접 찾아 근거로 활용해보세요.
+              </div>`}
+          </div>
+          <textarea
+            style=${{fontFamily:FONT,border:'1px solid #E5E7EB',borderRadius:10,padding:'12px 14px',fontSize:mob?15:13,
+              width:'100%',resize:'vertical',outline:'none',boxSizing:'border-box',minHeight:mob?130:100,lineHeight:1.75,flex:1}}
+            value=${pForm[s.key]||''}
+            onInput=${e => setField(s.key, e.target.value)}
+            placeholder=${`${p.label} 관점에서 ${s.label}을(를) 써보세요...`} />
+        </div>
+        <div style=${{display:'flex',justifyContent:'space-between'}}>
+          <button style=${{...ghost,opacity:sIdx===0?0.45:1}} disabled=${sIdx===0} onClick=${() => setSIdx(i => i-1)}>← 이전</button>
+          ${sIdx < 2
+            ? html`<button style=${btn(p.color)} onClick=${() => setSIdx(i => i+1)}>다음 →</button>`
+            : html`<button style=${btn(saved?'#059669':p.color)} onClick=${() => { setSaved(true); setTimeout(()=>setSaved(false),1800); }}>${saved?'✓ 저장됨':'처방 저장'}</button>`}
+        </div>
+      </div>`;
+
+    return html`
+      <div style=${{fontFamily:FONT,display:'flex',flexDirection:'column',height:'100vh',overflow:'hidden',background:'#F7F7F5'}}>
+        <div style=${{background:'#fff',borderBottom:'1px solid #E5E7EB',padding:mob?'11px 14px':'12px 20px',display:'flex',justifyContent:'space-between',alignItems:'center',flexShrink:0,gap:8}}>
+          <div style=${{display:'flex',alignItems:'center',gap:mob?8:14,minWidth:0}}>
+            <button style=${{...ghost,padding:'8px 12px',fontSize:13,flexShrink:0}} onClick=${() => setPage('cards')}>←</button>
+            <div style=${{minWidth:0}}>
+              <div style=${{fontSize:10,fontWeight:700,color:card.color,letterSpacing:'0.08em'}}>카드 ${card.num} · ${card.hero}</div>
+              <div style=${{fontSize:mob?12.5:14,fontWeight:600,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:mob?180:320}}>${card.title}</div>
+            </div>
+          </div>
+          <button style=${{...btn('#374151'),padding:'8px 12px',fontSize:mob?12:13,flexShrink:0,whiteSpace:'nowrap'}} onClick=${() => setPreview(true)}>
+            ${mob?'미리보기':'처방전 미리보기 / 저장'}
+          </button>
+          <button style=${{...btn('#065F46'),padding:'8px 12px',fontSize:mob?12:13,flexShrink:0,whiteSpace:'nowrap'}} onClick=${doSceneExport} disabled=${sceneExp}>
+            ${sceneExp?'저장 중…':'📥 장면카드 저장'}
+          </button>
+        </div>
+        ${mob && html`
+          <div style=${{display:'flex',background:'#fff',borderBottom:'1px solid #E5E7EB',padding:'0 14px',flexShrink:0}}>
+            ${[['scene','장면 읽기'],['form','처방 작성']].map(([tb, lb]) => html`
+              <button key=${tb} onClick=${() => setMTab(tb)}
+                style=${{flex:1,padding:'12px',fontFamily:FONT,fontSize:14,fontWeight:mTab===tb?700:400,
+                  color:mTab===tb?card.color:'#6B7280',background:'transparent',border:'none',cursor:'pointer',
+                  borderBottom:mTab===tb?`2.5px solid ${card.color}`:'2.5px solid transparent',marginBottom:-1}}>
+                ${lb}
+              </button>`)}
+          </div>`}
+        ${mob
+          ? html`<div style=${{flex:1,overflow:'auto',padding:14,display:'flex',flexDirection:'column',gap:12}}>${mTab==='scene'?ScenePanel:FormPanel}</div>`
+          : html`<div style=${{display:'flex',flex:1,overflow:'hidden'}}>
+              <div style=${{flex:'0 0 50%',borderRight:'1px solid #E5E7EB',overflow:'auto',padding:'16px 18px'}}>${ScenePanel}</div>
+              <div style=${{flex:1,overflow:'auto',padding:'16px 18px'}}>${FormPanel}</div>
+            </div>`}
+        <div id="scene-card-export" style=${{position:'fixed',left:-9999,top:0,width:900,fontFamily:FONT,background:'#fff'}}>
+          <div style=${{background:card.color,padding:'22px 32px'}}>
+            <div style=${{fontSize:11,fontWeight:700,color:'rgba(255,255,255,0.7)',letterSpacing:'0.1em',marginBottom:6}}>의약품 오남용 예방 교육  ·  다관점 처방전</div>
+            <div style=${{fontSize:22,fontWeight:700,color:'#fff',marginBottom:4}}>카드 ${card.num}  ${card.title}</div>
+            <div style=${{fontSize:14,color:'rgba(255,255,255,0.85)'}}>${card.sub}  ·  ${card.hero}</div>
+          </div>
+          <div style=${{padding:'28px 32px',background:'#fff',lineHeight:1.9,fontSize:14,color:'#1C1C1E'}}>
+            ${card.scene.split('\n\n').map((para, i) => html`<p key=${i} style=${{marginBottom:16,margin:'0 0 16px'}}>${para}</p>`)}
+          </div>
+          <div style=${{background:'#F9FAFB',borderTop:'2px solid #E5E7EB',padding:'24px 32px'}}>
+            <div style=${{fontSize:11,fontWeight:700,color:'#6B7280',letterSpacing:'0.1em',marginBottom:14}}>관점별 분석 단서</div>
+            <table style=${{width:'100%',borderCollapse:'collapse'}}>
+              ${PV.map((pp, i) => html`
+                <tr key=${i}>
+                  <td style=${{padding:'10px 14px',background:pp.bg,border:'1px solid '+pp.bd,fontWeight:700,color:pp.color,width:'13%',textAlign:'center',fontSize:12.5,verticalAlign:'middle',lineHeight:1.4}}>${pp.label}</td>
+                  <td style=${{padding:'10px 14px',border:'1px solid #E5E7EB',fontSize:13.5,lineHeight:1.75,color:'#374151'}}>${card.hints[i]}</td>
+                </tr>`)}
+            </table>
+          </div>
+        </div>
+        ${preview && html`<${PreviewModal} card=${card} user=${user} forms=${forms} cardIdx=${cIdx}
+          onClose=${() => setPreview(false)} onDownload=${doExport} exporting=${exporting} mob=${mob} />`}
+      </div>`;
+  }
+  return null;
+}
+
+ReactDOM.createRoot(document.getElementById('app')).render(html`<${App} />`);
+</script>
+</body>
+</html>
